@@ -17,6 +17,7 @@ nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .st{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--ln)}
 .disetujui{color:#4ade80}.ditolak{color:#f87171}.menunggu{color:#fbbf24}
 header{display:flex;justify-content:space-between;align-items:center}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.78);display:grid;place-items:center;z-index:50;padding:16px}.md{background:#0b1322;border:1px solid var(--ln);border-radius:14px;padding:16px;max-width:380px;width:100%}.md canvas{display:block;margin:10px auto;border:2px solid var(--cy);border-radius:10px;touch-action:none;cursor:grab;max-width:100%}.md input[type=range]{padding:0}
 </style>
 </head>
 <body>
@@ -39,7 +40,7 @@ let DB;try{DB=supabase.createClient(SB.url,SB.key)}catch(e){fail("Gagal membuat 
 const ICONS="mic, users, present, camera, shield, clip, cal, file, award, code";
 const T={
  bookings:{label:"Booking"},
- profile:{label:"Profil",single:true,f:[["name","Nama"],["bio","Tentang saya","t"],["whatsapp","WhatsApp (format 628xxx)"],["photo_url","Foto profil","file"],["cv_url","File CV (PDF)","file"]]},
+ profile:{label:"Profil",single:true,f:[["name","Nama"],["bio","Tentang saya","t"],["whatsapp","WhatsApp (format 628xxx)"],["photo_url","Foto profil","file",4/5],["cv_url","File CV (PDF)","file"]]},
  services:{label:"Layanan",ord:"sort_order",f:[["title","Nama layanan"],["description","Deskripsi","t"],["icon","Ikon: "+ICONS],["sort_order","Urutan","n"]]},
  projects:{label:"Proyek",ord:"sort_order",f:[["title","Nama proyek"],["description","Deskripsi","t"],["tags","Teknologi","a"],["link","Link demo"],["icon","Ikon: "+ICONS],["sort_order","Urutan","n"]]},
  stage_records:{label:"Panggung",ord:"sort_order",f:[["role","Peran (MC, Host, Moderator, Pemateri)"],["title","Nama acara"],["sort_order","Urutan","n"]]},
@@ -48,9 +49,9 @@ const T={
  activities:{label:"Kegiatan",ord:"sort_order",f:[["title","Kegiatan"],["sort_order","Urutan","n"]]},
  education:{label:"Pendidikan",ord:"sort_order",f:[["title","Sekolah atau kampus"],["description","Keterangan","t"],["sort_order","Urutan","n"]]},
  experiences:{label:"Pekerjaan",ord:"sort_order",f:[["position","Posisi"],["organization","Instansi"],["period","Periode"],["description","Deskripsi","t"],["sort_order","Urutan","n"]]},
- evidence:{label:"Galeri dan bukti",ord:"id",f:[["title","Judul"],["category","Kategori: sertifikat, dokumentasi, modeling, pembicara"],["caption","Keterangan"],["file_url","Foto atau file","file"],["event_date","Tanggal (YYYY-MM-DD)"]]},
+ evidence:{label:"Galeri dan bukti",ord:"id",f:[["title","Judul"],["category","Kategori: sertifikat, dokumentasi, modeling, pembicara"],["caption","Keterangan"],["file_url","Foto (dipotong otomatis 16:9)","file",16/9],["event_date","Tanggal (YYYY-MM-DD)"]]},
  writings:{label:"Karya tulis",ord:"id",f:[["title","Judul"],["summary","Ringkasan","t"],["file_url","File atau link","file"],["year","Tahun","n"]]},
- testimonials:{label:"Testimoni",ord:"id",f:[["quote","Isi testimoni","t"],["author","Nama"]]},
+ testimonials:{label:"Testimoni",ord:"id",desc:true,f:[["author","Nama klien"],["quote","Isi testimoni","t"],["role","Instansi atau acara"],["rating","Bintang (1 sampai 5)","n"],["status","Status: menunggu, disetujui, ditolak"]]},
  import:{label:"Impor data CV"}
 };
 let cur="bookings",edit=null;
@@ -59,20 +60,22 @@ const fld=(f,v)=>{const [k,l,t]=f;v=v??"";
  if(t==="t")return `<label>${l}<textarea name="${k}" rows="3">${esc(v)}</textarea></label>`;
  if(t==="b")return `<label><span><input type="checkbox" name="${k}" ${v?"checked":""} style="width:auto"> ${l}</span></label>`;
  if(t==="a")return `<label>${l} (pisahkan dengan koma)<input name="${k}" value="${esc((v||[]).join(", "))}"></label>`;
- if(t==="file")return `<label>${l}<input name="${k}" value="${esc(v)}"><input type="file" accept="image/*,application/pdf" data-up="${k}"><span class="m" data-st="${k}">${v?"Sudah ada file tersimpan.":"Belum ada file."}</span></label>`;
+ if(t==="file")return `<label>${l}<input name="${k}" value="${esc(v)}"><input type="file" accept="image/*,application/pdf" data-up="${k}" data-r="${f[3]||""}"><span class="m" data-st="${k}">${v?"Sudah ada file tersimpan.":"Belum ada file."}</span></label>`;
  return `<label>${l}<input name="${k}" ${t==="n"?'type="number"':""} value="${esc(v)}"></label>`};
 
 async function show(){
- $("tabs").innerHTML=Object.keys(T).map(k=>`<button data-k="${k}" class="${k===cur?"on":""}">${T[k].label}</button>`).join("");
+ const cnt=async t=>(await DB.from(t).select("id",{count:"exact",head:true}).eq("status","menunggu")).count||0;
+ const pend={bookings:await cnt("bookings"),testimonials:await cnt("testimonials")};
+ $("tabs").innerHTML=Object.keys(T).map(k=>`<button data-k="${k}" class="${k===cur?"on":""}">${T[k].label}${pend[k]?" ("+pend[k]+" baru)":""}</button>`).join("");
  if(cur==="bookings")return showBookings();
  if(cur==="import")return $("main").innerHTML=`<div class="card"><p>Tombol ini mengisi database dengan data bawaan dari CV (layanan, proyek, panggung, prestasi, organisasi, kegiatan, pendidikan, pekerjaan). Isi lama pada tabel-tabel itu akan <b>diganti</b>. Jalankan sekali di awal saja.</p><button data-a="imp">Impor data CV sekarang</button></div>`;
  const t=T[cur];
- const {data}=await DB.from(cur).select("*").order(t.single?"id":t.ord,{ascending:true});
+ const {data}=await DB.from(cur).select("*").order(t.single?"id":t.ord,{ascending:!t.desc});
  const rows=data||[];
  const row=t.single?(rows[0]||{}):(edit!==null?(rows.find(r=>r.id===edit)||{}):{});
  $("main").innerHTML=(t.single?"":`<h3>${edit!==null?"Ubah":"Tambah"} ${t.label}</h3>`)
   +`<form class="card">${t.f.map(f=>fld(f,row[f[0]])).join("")}<div class="r"><button>Simpan</button>${edit!==null&&!t.single?'<button type="button" data-a="cancel">Batal</button>':""}</div></form>`
-  +(t.single?"":rows.map(r=>`<div class="card"><b>${esc(r[t.f[0][0]])}</b><div class="m">${esc(String(r[t.f[1][0]]??"").slice(0,90))}</div><div class="r"><button data-a="edit" data-id="${r.id}">Ubah</button><button data-a="del" data-id="${r.id}">Hapus</button></div></div>`).join(""));
+  +(t.single?"":rows.map(r=>`<div class="card"><b>${esc(r[t.f[0][0]])}</b><div class="m">${esc(String(r[t.f[1][0]]??"").slice(0,90))}</div><div class="r">${cur==="testimonials"?`<span class="st ${r.status}">${r.status}</span><button data-a="ok" data-id="${r.id}">Setujui</button><button data-a="no" data-id="${r.id}">Tolak</button>`:""}<button data-a="edit" data-id="${r.id}">Ubah</button><button data-a="del" data-id="${r.id}">Hapus</button></div></div>`).join(""));
 }
 async function showBookings(){
  const {data}=await DB.from("bookings").select("*").order("created_at",{ascending:false});
@@ -106,13 +109,14 @@ $("main").addEventListener("click",async e=>{
  if(a==="edit"){edit=id;show()}
  else if(a==="cancel"){edit=null;show()}
  else if(a==="del"){if(confirm("Hapus data ini?")){await DB.from(cur).delete().eq("id",id);show()}}
- else if(a==="ok"||a==="no"){await DB.from("bookings").update({status:a==="ok"?"disetujui":"ditolak"}).eq("id",id);show()}
+ else if(a==="ok"||a==="no"){await DB.from(cur==="testimonials"?"testimonials":"bookings").update({status:a==="ok"?"disetujui":"ditolak"}).eq("id",id);show()}
  else if(a==="imp")imp();
 });
 $("main").addEventListener("submit",async e=>{
  e.preventDefault();const t=T[cur],fd=e.target.elements,o={};
  t.f.forEach(([k,,ty])=>{const el=fd[k];let v=ty==="b"?el.checked:el.value;
   if(ty==="n")v=v===""?null:Number(v);else if(ty==="a")v=v.split(",").map(x=>x.trim()).filter(Boolean);else if(ty!=="b"&&v==="")v=null;o[k]=v});
+ if(cur==="testimonials"&&!o.status)o.status="disetujui";
  let r;
  if(t.single)r=await DB.from(cur).upsert({id:1,...o});
  else if(edit!==null)r=await DB.from(cur).update(o).eq("id",edit);
@@ -120,12 +124,37 @@ $("main").addEventListener("submit",async e=>{
  if(r.error){alert(r.error.message);return}
  edit=null;show();
 });
+function cropImage(file,ratio){return new Promise(res=>{
+ const url=URL.createObjectURL(file),img=new Image();
+ img.onerror=()=>{URL.revokeObjectURL(url);res(file)};
+ img.onload=()=>{
+  const W=Math.min(340,innerWidth-64),H=Math.round(W/ratio),w=img.naturalWidth,h=img.naturalHeight;
+  const base=Math.max(W/w,H/h);let s=base,x=(W-w*s)/2,y=(H-h*s)/2;
+  const ov=document.createElement("div");ov.className="ov";
+  ov.innerHTML='<div class="md"><b>Atur posisi foto</b><p class="m">Geser foto, lalu atur zoom. Bagian di dalam bingkai itulah yang akan tampil di website.</p><canvas width="'+W+'" height="'+H+'"></canvas><input type="range" min="1" max="3" step="0.01" value="1"><div class="r"><button data-o="ok">Pakai foto ini</button><button data-o="no">Batal</button></div></div>';
+  document.body.appendChild(ov);
+  const cv=ov.querySelector("canvas"),c=cv.getContext("2d"),rg=ov.querySelector("input");
+  const clamp=()=>{x=Math.min(0,Math.max(W-w*s,x));y=Math.min(0,Math.max(H-h*s,y))};
+  const draw=()=>{c.clearRect(0,0,W,H);c.drawImage(img,x,y,w*s,h*s)};
+  draw();let d=null;
+  cv.onpointerdown=e=>{d={px:e.clientX,py:e.clientY,x,y};cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!d)return;x=d.x+e.clientX-d.px;y=d.y+e.clientY-d.py;clamp();draw()};
+  cv.onpointerup=()=>{d=null};
+  rg.oninput=()=>{const cx=(W/2-x)/s,cy=(H/2-y)/s;s=base*Number(rg.value);x=W/2-cx*s;y=H/2-cy*s;clamp();draw()};
+  ov.onclick=e=>{const o=e.target.dataset&&e.target.dataset.o;if(!o)return;
+   if(o==="ok"){const OW=ratio<1?960:1280,k=OW/W,out=document.createElement("canvas");out.width=OW;out.height=Math.round(H*k);
+    out.getContext("2d").drawImage(img,x*k,y*k,w*s*k,h*s*k);
+    out.toBlob(b=>{ov.remove();URL.revokeObjectURL(url);res(b)},"image/jpeg",.88)}
+   else{ov.remove();URL.revokeObjectURL(url);res(null)}};
+ };img.src=url})}
 document.addEventListener("change",async e=>{
- const i=e.target;if(!i.dataset||!i.dataset.up)return;const f=i.files[0];if(!f)return;
+ const i=e.target;if(!i.dataset||!i.dataset.up)return;let f=i.files[0];if(!f)return;
  const st=i.form.querySelector('[data-st="'+i.dataset.up+'"]'),btns=i.form.querySelectorAll("button");
+ const r=parseFloat(i.dataset.r);let name=f.name;
+ if(r&&f.type.startsWith("image/")){const b=await cropImage(f,r);if(!b){st.textContent="Dibatalkan.";i.value="";return}f=b;name=name.replace(/\.\w+$/,"")+".jpg"}
  st.textContent="Mengunggah, tunggu sebentar...";btns.forEach(b=>b.disabled=true);
- const p=Date.now()+"-"+f.name.replace(/[^\w.\-]/g,"_");
- const {error}=await DB.storage.from("media").upload(p,f);
+ const p=Date.now()+"-"+name.replace(/[^\w.\-]/g,"_");
+ const {error}=await DB.storage.from("media").upload(p,f,{contentType:f.type||undefined});
  btns.forEach(b=>b.disabled=false);
  if(error){st.textContent="Gagal unggah: "+error.message;return}
  i.form.elements[i.dataset.up].value=DB.storage.from("media").getPublicUrl(p).data.publicUrl;
