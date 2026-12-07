@@ -59,9 +59,9 @@ h2{font-size:28px;margin:0 0 6px;font-weight:800}
 .hex .ico svg{width:28px;height:28px}
 .gal{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
 .slide{flex:0 0 min(78%,340px);scroll-snap-align:start;padding:0;overflow:hidden}
-.slide .pic{height:190px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(20,184,166,.06));color:var(--cy)}
+.slide .pic{height:190px;position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,rgba(34,211,238,.2),rgba(20,184,166,.06));color:var(--cy)}
 .slide .pic svg{width:44px;height:44px;stroke:currentColor;fill:none;stroke-width:1.5}
-.slide .pic img{width:100%;height:100%;object-fit:cover}
+.slide .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .slide div.t{padding:16px}
 .slide h3{margin:0 0 4px;font-size:17px}
 .slide p{margin:0;color:var(--mut);font-size:14px}
@@ -86,6 +86,7 @@ select option{background:#0b1322}
 .cta{text-align:center;padding:36px 20px}
 footer{padding:30px 0 40px;color:var(--mut);font-size:13px;text-align:center}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tab{padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;transition:all .25s}.tab.on,.tab:hover{color:var(--cy);background:rgba(34,211,238,.14);box-shadow:0 0 14px rgba(34,211,238,.3)}.li{padding:12px 18px;margin-bottom:8px;border-radius:12px;font-size:15px;display:flex;gap:14px;align-items:baseline}.li small{color:var(--cy);font-weight:700;min-width:84px;font-size:13px}.li b{display:block}.li span{color:var(--mut);font-size:13px;display:block}.aw{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:15px}.aw .ico{flex:none;width:40px;height:40px}.aw.top{border-color:var(--cy);box-shadow:0 0 22px rgba(34,211,238,.22)}.tg{display:inline-block;margin:10px 6px 0 0;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--cy)}details{margin-top:6px}summary{cursor:pointer;color:var(--cy);font-weight:700;padding:8px 0}
+.stars{color:#fbbf24;letter-spacing:2px;margin-bottom:6px}
 .rv{opacity:0;translate:0 26px;transition:opacity .8s,translate .8s}
 .rv.in{opacity:1;translate:0 0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;translate:0 0}html{scroll-behavior:auto}}
@@ -136,7 +137,16 @@ footer{padding:30px 0 40px;color:var(--mut);font-size:13px;text-align:center}
 
 <section id="karya" class="rv"><h2>Karya tulis</h2><p class="sub">Tulisan dan penelitian.</p><div id="wr"></div></section>
 
-<section class="rv"><h2>Testimoni</h2><p class="sub">Kata mereka yang pernah bekerja sama.</p><div class="grid" id="tes"></div></section>
+<section class="rv"><h2>Testimoni</h2><p class="sub">Kata mereka yang pernah bekerja sama.</p><div class="grid" id="tes"></div>
+<details style="margin-top:18px"><summary>Pernah bekerja sama? Tulis testimoni</summary>
+<form class="glass" id="tf" style="margin-top:10px">
+  <label>Nama<input name="nama" required maxlength="80"></label>
+  <label>Instansi atau acara (opsional)<input name="instansi" maxlength="80"></label>
+  <label>Penilaian<select name="rating"><option value="5">5 bintang</option><option value="4">4 bintang</option><option value="3">3 bintang</option><option value="2">2 bintang</option><option value="1">1 bintang</option></select></label>
+  <label class="full">Testimoni<textarea name="isi" rows="3" required minlength="10" maxlength="600"></textarea></label>
+  <input name="web" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+  <div class="full"><button class="btn main" type="submit">Kirim testimoni</button><p class="sub" id="tmsg" style="margin:10px 0 0"></p></div>
+</form></details></section>
 
 <section id="booking" class="rv"><h2>Booking</h2><p class="sub">Isi form, pesan akan terbuka di WhatsApp dengan detail acaramu.</p>
 <form class="glass" id="bf">
@@ -176,7 +186,7 @@ async function loadRemote(){
   if(ac.length)C.kegiatan=ac.map(x=>x.title);
   if(sr.length){const g={};sr.forEach(x=>(g[x.role]=g[x.role]||[]).push(x.title));C.panggung=g;C.statAcara=String(sr.length)}
   if(wt.length)C.karya=wt.map(x=>[x.title,[x.summary,x.year].filter(Boolean).join(" \u00b7 ")]);
-  if(ts.length)C.testimoni=ts.map(x=>[x.quote,x.author||""]);
+  C.testimoni=ts.map(x=>[x.quote,[x.author,x.role].filter(Boolean).join(", "),x.rating||0]);
   if(ev.length)C.galeri=ev.map(x=>[({sertifikat:"award",modeling:"camera",dokumentasi:"mic",pembicara:"present"})[x.category]||"file",x.title,x.caption||"",x.file_url||""]);
  }catch(e){console.warn("Supabase tidak terhubung, memakai data bawaan.",e)}
 }
@@ -208,7 +218,7 @@ $("skl").innerHTML=C.keahlian.map(s=>'<div class="hex">'+ico(s[0])+esc(s[1])+'</
 $("gal").innerHTML=C.galeri.map(g=>'<div class="glass slide"><div class="pic">'+(g[3]?'<img src="'+esc(g[3])+'" alt="'+esc(g[1])+'">':svg(g[0]))+'</div><div class="t"><h3>'+esc(g[1])+'</h3><p>'+esc(g[2])+'</p></div></div>').join("");
 $("tl").innerHTML=C.alur.map((a,i)=>'<div class="step"><i>'+(i+1)+'</i><b>'+esc(a[0])+'</b>'+esc(a[1])+'</div>').join("");
 $("wr").innerHTML=C.karya.map(k=>'<div class="glass wr"><div><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div><a class="btn" href="#karya" style="padding:7px 16px;font-size:14px">Baca</a></div>').join("");
-$("tes").innerHTML=C.testimoni.map(t=>'<div class="glass quote">“'+esc(t[0])+'”<b>'+esc(t[1])+'</b></div>').join("");
+$("tes").innerHTML=C.testimoni.length?C.testimoni.map(t=>'<div class="glass quote">'+(t[2]?'<div class="stars">'+"★".repeat(t[2])+"☆".repeat(5-t[2])+'</div>':"")+"“"+esc(t[0])+"”<b>"+esc(t[1])+"</b></div>").join(""):'<div class="glass quote">Belum ada testimoni. Jadilah yang pertama memberikan ulasan.</div>';
 $("sel").innerHTML=C.layanan.map(s=>'<option>'+esc(s[1])+'</option>').join("");
 // foto: klik untuk ganti (hanya tampil di sesi ini)
 $("pfile").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$("pimg").src=r.result;$("pimg").style.display="block";$("pph").style.display="none"};r.readAsDataURL(f)});
@@ -222,6 +232,12 @@ document.querySelectorAll(".rv").forEach(el=>io.observe(el));
 const g=$("gal");let hold=false;["pointerdown","mouseenter","touchstart"].forEach(ev=>g.addEventListener(ev,()=>hold=true));["mouseleave"].forEach(ev=>g.addEventListener(ev,()=>hold=false));
 if(!matchMedia("(prefers-reduced-motion:reduce)").matches)setInterval(()=>{if(hold)return;const s=g.querySelector(".slide").offsetWidth+16;g.scrollLeft+s>=g.scrollWidth-g.clientWidth-4?g.scrollTo({left:0,behavior:"smooth"}):g.scrollBy({left:s,behavior:"smooth"})},3500);
 // booking ke WhatsApp
+$("tf").addEventListener("submit",async e=>{e.preventDefault();const f=e.target.elements;if(f.web.value)return;
+ if(!DB){alert("Fitur testimoni aktif setelah website terhubung ke database.");return}
+ const r=await DB.from("testimonials").insert({author:f.nama.value.trim(),role:f.instansi.value.trim()||null,rating:Number(f.rating.value),quote:f.isi.value.trim(),status:"menunggu"});
+ if(r.error){$("tmsg").textContent="Testimoni gagal dikirim. Coba lagi nanti.";return}
+ e.target.reset();$("tmsg").textContent="Terima kasih! Testimonimu sudah terkirim dan akan tampil setelah disetujui.";
+});
 $("bf").addEventListener("submit",async e=>{e.preventDefault();const f=e.target;if(booked.has(f.d.value)){alert("Tanggal itu sudah terisi. Silakan pilih tanggal lain.");return}if(DB){const r=await DB.from("bookings").insert({client_name:f.n.value,contact:f.k.value,service:f.s.value,event_date:f.d.value,location:f.l.value,notes:f.x.value});if(r.error){alert("Booking gagal tersimpan. Coba lagi.");return}}const t="Halo "+C.nama+", saya ingin booking.%0ANama: "+encodeURIComponent(f.n.value)+"%0ALayanan: "+encodeURIComponent(f.s.value)+"%0ATanggal: "+encodeURIComponent(f.d.value)+"%0ALokasi: "+encodeURIComponent(f.l.value)+"%0ADetail: "+encodeURIComponent(f.x.value);window.open("https://wa.me/"+C.wa+"?text="+t,"_blank")});
 
 if(C.foto){$("pimg").src=C.foto;$("pimg").style.display="block";$("pph").style.display="none"}
