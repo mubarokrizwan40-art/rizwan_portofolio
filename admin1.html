@@ -20,7 +20,7 @@ header{display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
-<div id="login" class="card" hidden><h2>Masuk Admin</h2>
+<div id="login" class="card"><h2>Masuk Admin</h2>
 <form id="lf"><label>Email<input type="email" id="em" required></label><label>Password<input type="password" id="pw" required></label><button>Masuk</button><p id="err" class="m"></p></form></div>
 <div id="app" hidden><header><h2>Admin Portofolio</h2><button id="out">Keluar</button></header><nav id="tabs"></nav><div id="main"></div></div>
 
@@ -29,9 +29,13 @@ header{display:flex;justify-content:space-between;align-items:center}
 <script src="defaults.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+window.onerror=m=>{const d=$("err");if(d)d.textContent="Error: "+m};
 const esc=s=>String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
-if(!window.SB||!SB.url||SB.url.includes("GANTI")){document.body.innerHTML="<p>Isi dulu config.js dengan Project URL dan anon key Supabase.</p>";throw new Error("config kosong")}
-const DB=supabase.createClient(SB.url,SB.key);
+const fail=m=>{document.body.innerHTML='<div class="card"><h3>Admin belum bisa dijalankan</h3><p>'+m+'</p></div>';throw new Error(m)};
+if(!window.supabase)fail("Library Supabase gagal dimuat dari internet. Cek koneksi atau pemblokir iklan, lalu muat ulang halaman.");
+if(!window.SB||!SB.url||!SB.key||SB.url.includes("GANTI")||SB.key.includes("GANTI"))fail("Isi dulu config.js dengan Project URL dan kunci publik Supabase, lalu simpan filenya.");
+if(!/^https:\/\/.+/.test(SB.url))fail("Project URL harus diawali https:// , contoh https://xxxx.supabase.co");
+let DB;try{DB=supabase.createClient(SB.url,SB.key)}catch(e){fail("Gagal membuat koneksi: "+e.message)}
 const ICONS="mic, users, present, camera, shield, clip, cal, file, award, code";
 const T={
  bookings:{label:"Booking"},
@@ -55,7 +59,7 @@ const fld=(f,v)=>{const [k,l,t]=f;v=v??"";
  if(t==="t")return `<label>${l}<textarea name="${k}" rows="3">${esc(v)}</textarea></label>`;
  if(t==="b")return `<label><span><input type="checkbox" name="${k}" ${v?"checked":""} style="width:auto"> ${l}</span></label>`;
  if(t==="a")return `<label>${l} (pisahkan dengan koma)<input name="${k}" value="${esc((v||[]).join(", "))}"></label>`;
- if(t==="file")return `<label>${l}<input name="${k}" value="${esc(v)}"><input type="file" data-up="${k}"></label>`;
+ if(t==="file")return `<label>${l}<input name="${k}" value="${esc(v)}"><input type="file" accept="image/*,application/pdf" data-up="${k}"><span class="m" data-st="${k}">${v?"Sudah ada file tersimpan.":"Belum ada file."}</span></label>`;
  return `<label>${l}<input name="${k}" ${t==="n"?'type="number"':""} value="${esc(v)}"></label>`};
 
 async function show(){
@@ -118,15 +122,19 @@ $("main").addEventListener("submit",async e=>{
 });
 document.addEventListener("change",async e=>{
  const i=e.target;if(!i.dataset||!i.dataset.up)return;const f=i.files[0];if(!f)return;
+ const st=i.form.querySelector('[data-st="'+i.dataset.up+'"]'),btns=i.form.querySelectorAll("button");
+ st.textContent="Mengunggah, tunggu sebentar...";btns.forEach(b=>b.disabled=true);
  const p=Date.now()+"-"+f.name.replace(/[^\w.\-]/g,"_");
  const {error}=await DB.storage.from("media").upload(p,f);
- if(error){alert(error.message);return}
+ btns.forEach(b=>b.disabled=false);
+ if(error){st.textContent="Gagal unggah: "+error.message;return}
  i.form.elements[i.dataset.up].value=DB.storage.from("media").getPublicUrl(p).data.publicUrl;
- alert("File terunggah. Klik Simpan agar tautannya tersimpan.");
+ st.textContent="Berhasil diunggah. Sekarang klik Simpan.";
 });
 async function start(){
- const {data}=await DB.auth.getSession();const ok=!!data.session;
- $("login").hidden=ok;$("app").hidden=!ok;if(ok)show();
+ try{const {data}=await DB.auth.getSession();const ok=!!data.session;
+ $("login").hidden=ok;$("app").hidden=!ok;if(ok)show()}
+ catch(e){$("login").hidden=false;$("err").textContent="Error: "+e.message}
 }
 $("lf").addEventListener("submit",async e=>{
  e.preventDefault();
